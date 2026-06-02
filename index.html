@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Groceries & Vegetables Shop Manager</title>
+    <!-- Secure HTTPS Cloud Deliverables for components -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js" crossorigin="anonymous"></script>
+    <style>
+        :root {
+            --primary: #2e7d32;
+            --primary-light: #e8f5e9;
+            --dark: #333;
+            --light: #f9f9f9;
+            --border: #ddd;
+        }
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 0; }
+        body { background-color: #f4f6f4; color: var(--dark); padding: 20px; }
+        
+        #auth-container { max-width: 400px; margin: 80px auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        .auth-toggle { display: flex; margin-bottom: 20px; border-bottom: 1px solid var(--border); }
+        .auth-toggle button { flex: 1; background: none; color: var(--dark); padding: 10px; font-size: 16px; border: none; cursor: pointer; }
+        .auth-toggle button.active { color: var(--primary); font-weight: bold; border-bottom: 3px solid var(--primary); }
+        
+        #app-container { display: none; }
+        
+        header { background-color: var(--primary); color: white; padding: 15px; text-align: center; border-radius: 8px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; }
+        header button { background: rgba(255,255,255,0.2); color: white; border: 1px solid white; padding: 5px 15px; border-radius: 4px; cursor: pointer; }
+        
+        .tabs { display: flex; gap: 10px; margin-bottom: 20px; }
+        .tab-btn { flex: 1; padding: 12px; background: white; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 16px; transition: 0.2s; }
+        .tab-btn.active { background-color: var(--primary); color: white; border-color: var(--primary); }
+        .tab-content { display: none; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .tab-content.active { display: block; }
+
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: 600; }
+        input, select { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 4px; font-size: 16px; }
+        input[readonly] { background-color: #eee; cursor: not-allowed; }
+        button { background-color: var(--primary); color: white; border: none; padding: 10px 15px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 16px; }
+        button:hover { opacity: 0.9; }
+        .btn-danger { background-color: #c62828; }
+        .btn-success { background-color: #2e7d32; }
+        .btn-secondary { background-color: #555; }
+        .btn-warning { background-color: #f57c00; color: white; }
+
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        @media (max-width: 768px) { .grid-2 { grid-template-columns: 1fr; } }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { border: 1px solid var(--border); padding: 12px; text-align: left; }
+        th { background-color: var(--primary-light); color: var(--primary); }
+        tr:nth-child(even) { background-color: #fcfcfc; }
+
+        .receipt { border: 2px dashed var(--dark); padding: 15px; background: #fffdf5; margin-top: 15px; border-radius: 4px; }
+        .receipt-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .receipt-total { border-top: 2px solid var(--dark); padding-top: 8px; font-weight: bold; font-size: 18px; margin-top: 10px; }
+        
+        #qr-reader { width: 100%; background: #000; border-radius: 8px; overflow: hidden; margin-bottom: 15px; }
+        .cash-box { background: #fff3e0; border: 1px solid #ffe0b2; padding: 15px; border-radius: 6px; margin-top: 15px; }
+        .action-btns { display: flex; gap: 5px; }
+        .cart-item-row { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; border-bottom: 1px dashed #eee; }
+        .report-btn-group { display: flex; gap: 10px; margin-top: 15px; flex-wrap: wrap; }
+    </style>
+</head>
+<body>
+
+<!-- AUTH MODULE -->
+<div id="auth-container">
+    <div class="auth-toggle">
+        <button id="toggle-login" class="active" onclick="setAuthMode('login')">Login</button>
+        <button id="toggle-signup" onclick="setAuthMode('signup')">Create Owner Account</button>
+    </div>
+    <h2 id="auth-title" style="margin-bottom: 20px;">Owner Login</h2>
+    <form id="auth-form" onsubmit="handleAuthSubmit(event)">
+        <div class="form-group">
+            <label for="auth-username">Username</label>
+            <input type="text" id="auth-username" required placeholder="Enter username" autocomplete="off">
+        </div>
+        <div class="form-group">
+            <label for="auth-password">Password</label>
+            <input type="password" id="auth-password" required placeholder="Enter password" autocomplete="off">
+        </div>
+        <button type="submit" id="auth-submit-btn" style="width: 100%;">Login</button>
+    </form>
+</div>
+
+<!-- CONTAINER APPLICATION -->
+<div id="app-container">
+    <header>
+        <h1>Groceries & Vegetables Shop</h1>
+        <div>
+            <span id="welcome-user" style="margin-right: 15px; font-weight: bold;"></span>
+            <button onclick="handleLogout()">Logout</button>
+        </div>
+    </header>
+
+    <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('billing')">Billing Calculator</button>
+        <button class="tab-btn" onclick="switchTab('inventory')">Manage Inventory</button>
+        <button class="tab-btn" onclick="switchTab('sales')">Sales Log & Profit Reports</button>
+    </div>
+
+    <!-- TAB 1: CALCULATOR -->
+    <div id="billing" class="tab-content active">
+        <h2>New Customer Bill</h2>
+        <div class="grid-2">
+            <div>
+                <h3 style="margin-top:10px; margin-bottom:10px;">📷 QR Scan Item</h3>
+                <div id="qr-reader"></div>
+                <div id="qr-scanned-message" style="color: green; font-weight: bold; margin-bottom: 15px;"></div>
+
+                <div class="form-group">
+                    <label for="bill-item">Select Item Manually</label>
+                    <select id="bill-item" onchange="updatePriceHint()"></select>
+                    <small id="price-hint" style="color: #666;"></small>
+                </div>
+                <div class="form-group">
+                    <label for="bill-qty">Quantity / Weight</label>
+                    <input type="number" id="bill-qty" step="0.01" min="0.01" value="1.00">
+                </div>
+                <button type="button" style="width: 100%;" onclick="addItemToBill()">Add Item to Cart</button>
+                
+                <hr style="margin: 20px 0; border: 0; border-top: 1px solid var(--border);">
+                
+                <div class="form-group" style="background: #eef2f7; padding: 12px; border-radius: 6px; border: 1px solid #d0d7de;">
+                    <label for="bill-discount" style="color: #052c65;">🎁 Cash Discount (₹)</label>
+                    <input type="number" id="bill-discount" step="1" min="0" value="0" oninput="calculateDiscountTotals()">
+                </div>
+
+                <div class="form-group">
+                    <label for="payment-method">Payment Method</label>
+                    <select id="payment-method" onchange="toggleCashCalculator()">
+                        <option value="Cash">Cash</option>
+                        <option value="UPI">UPI</option>
+                        <option value="Card">Card</option>
+                    </select>
+                </div>
+
+                <div id="cash-calculator" class="cash-box">
+                    <h4>💵 Cash Return Assistant</h4>
+                    <div class="form-group" style="margin-top: 10px;">
+                        <label for="cash-received">Cash Received From Customer (₹)</label>
+                        <input type="number" id="cash-received" step="1" oninput="calculateBalancePayback()">
+                    </div>
+                    <div class="receipt-row" style="font-weight: bold; color: #e65100; font-size: 16px;">
+                        <span>Balance Change to Pay Back:</span>
+                        <span id="balance-payback">₹0.00</span>
+                    </div>
+                </div>
+
+                <button type="button" class="btn-success" style="width: 100%; margin-top: 15px;" onclick="checkoutBill()">Complete Sale & Checkout</button>
+            </div>
+            
+            <div>
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <h3>Current Cart Preview</h3>
+                    <button class="btn-danger" style="padding: 5px 10px; font-size: 12px;" onclick="clearEntireCart()">Cancel Bill</button>
+                </div>
+                <div id="receipt-area">
+                    <div class="receipt">
+                        <div style="text-align:center; margin-bottom:10px; font-weight:bold;">RETAIL INVOICE</div>
+                        <div id="receipt-items"></div>
+                        <div class="receipt-row" style="margin-top:10px; font-style:italic; font-size:14px;">
+                            <span>Payment Mode:</span>
+                            <span id="receipt-pay-mode">Cash</span>
+                        </div>
+                        <div class="receipt-row" style="font-size:14px; color: #555;">
+                            <span>Cart Subtotal:</span>
+                            <span id="preview-cart-subtotal">₹0.00</span>
+                        </div>
+                        <div class="receipt-row" style="font-size:14px; color: #c62828;">
+                            <span>Discount Applied:</span>
+                            <span id="preview-discount-applied">-₹0.00</span>
+                        </div>
+                        <div id="preview-cash-details" style="display: block;">
+                            <div class="receipt-row" style="font-size:14px; color: #555;">
+                                <span>Cash Received:</span>
+                                <span id="preview-cash-received">₹0.00</span>
+                            </div>
+                            <div class="receipt-row" style="font-size:14px; color: #555;">
+                                <span>Balance Paid Back:</span>
+                                <span id="preview-balance-paid">₹0.00</span>
+                            </div>
+                        </div>
+                        <div class="receipt-row receipt-total">
+                            <span>Final Payable Total:</span>
+                            <span id="receipt-total-val">₹0.00</span>
+                        </div>
+                    </div>
+                </div>
+                <button type="button" id="pdf-btn" class="btn-secondary" style="margin-top: 15px; width: 100%;" onclick="printThermalInvoiceNative()">🖨️ Print Thermal Bill (POS Hardware)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 2: INVENTORY -->
+    <div id="inventory" class="tab-content">
+        <h2>Inventory Stock Levels</h2>
+        <div class="grid-2" style="margin-top:15px;">
+            <div>
+                <h3 id="form-action-title">Add New Item</h3>
+                <form id="inventory-form" onsubmit="saveItem(event)">
+                    <input type="hidden" id="edit-index" value="">
+                    <div class="form-group">
+                        <label for="inv-name">Item Name</label>
+                        <input type="text" id="inv-name" required placeholder="e.g. Potatoes">
+                    </div>
+                    <div class="form-group">
+                        <label for="inv-code">QR / Barcode Text</label>
+                        <input type="text" id="inv-code" placeholder="Scan or type code (e.g. 101)">
+                    </div>
+                    <div class="grid-2" style="gap: 10px;">
+                        <div class="form-group">
+                            <label for="inv-purchase-price">Base Purchase Price (₹)</label>
+                            <input type="number" id="inv-purchase-price" step="0.01" required oninput="autoCalculateSellingPrice()">
+                        </div>
+                        <div class="form-group">
+                            <label for="inv-transport">Transportation (₹)</label>
+                            <input type="number" id="inv-transport" step="0.01" required oninput="autoCalculateSellingPrice()">
+                        </div>
+                    </div>
+                    <div class="grid-2" style="gap: 10px;">
+                        <div class="form-group">
+                            <label soul="inv-handling">Handling (₹)</label>
+                            <input type="number" id="inv-handling" step="0.01" required oninput="autoCalculateSellingPrice()">
+                        </div>
+                        <div class="form-group">
+                            <label for="inv-total-purchase">Total Purchase Price (₹)</label>
+                            <input type="number" id="inv-total-purchase" step="0.01" readonly style="font-weight:bold; background:#e0f2f1;">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="inv-price">Auto Selling Price (₹) <span style="color:green;">(+15% Margin)</span></label>
+                        <input type="number" id="inv-price" step="0.01" readonly style="font-weight:bold; color:#2e7d32; background:#e8f5e9;">
+                    </div>
+                    <div class="form-group">
+                        <label for="inv-stock">Current Stock Volume</label>
+                        <input type="number" id="inv-stock" step="0.01" required>
+                    </div>
+                    <div style="display: flex; gap: 10px;">
+                        <button type="submit" id="form-submit-btn" style="flex: 2;">Save Item</button>
+                        <button type="button" id="cancel-edit-btn" class="btn-secondary" style="flex: 1; display: none;" onclick="resetInventoryForm()">Cancel</button>
+                    </div>
+                </form>
+            </div>
+            <div>
+                <h3>Stock List</h3>
+                <table id="inventory-table">
+                    <thead>
+                        <tr>
+                            <th>Item (Code)</th>
+                            <th>Total Purchase</th>
+                            <th>Selling Rate</th>
+                            <th>Stock Left</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 3: LEDGER HISTORIES -->
+    <div id="sales" class="tab-content">
+        <h2>Sales Ledger History</h2>
+        <h4 style="margin-top:15px;">📊 Download Financial Profit Statements (Print View)</h4>
+        <div class="report-btn-group">
+            <button class="btn-success" onclick="generateProfitStatementNative('daily')">📅 Daily Profit Report</button>
+            <button class="btn-warning" onclick="generateProfitStatementNative('monthly')">📅 Monthly Profit Report</button>
+            <button class="btn-secondary" onclick="generateProfitStatementNative('yearly')">📅 Yearly Profit Report</button>
+            <button class="btn-danger" style="margin-left:auto;" onclick="clearSalesLog()">Clear History Log</button>
+        </div>
+        <table id="sales-table" style="margin-top: 25px;">
+            <thead>
+                <tr>
+                    <th>Bill No.</th>
+                    <th>Time Stamp</th>
+                    <th>Items Summary</th>
+                    <th>Payment Mode</th>
+                    <th>Total Bill</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    let users = JSON.parse(localStorage.getItem('shop_users')) || {};
+    localStorage.removeItem('shop_current_session'); // Clean fields out on secure online restart scripts
+    let currentUser = null;
+    
+    let inventory = JSON.parse(localStorage.getItem('shop_inventory')) || [
+        { name: "Tomatoes", code: "101", purchasePrice: 20.00, transport: 2.00, handling: 1.00, totalPurchase: 23.00, price: 26.45, stock: 40 }
+    ];
+    let salesLog = JSON.parse(localStorage.getItem('shop_sales')) || [];
+    let nextBillNumber = parseInt(localStorage.getItem('shop_next_bill_no')) || 1001; 
+    
+    let currentCart = [];
+    let lastCheckedOutBill = null; 
+    let html5QrcodeScanner = null;
+    let runningCartSubtotal = 0; 
+    let runningFinalTotal = 0;    
+    let appliedDiscount = 0;
+    let authMode = 'login';
+
+    function checkSession() {
+        if (currentUser) {
+            document.getElementById('auth-container').style.display = 'none';
+            document.getElementById('app-container').style.display = 'block';
+            document.getElementById('welcome-user').innerText = `User: ${currentUser}`;
+            populateBillingDropdown();
+            startQrScanner();
+        } else {
+            document.getElementById('auth-container').style.display = 'block';
+            document.getElementById('app-container').style.display = 'none';
+            document.getElementById('auth-form').reset();
+        }
+    }
+
+    function setAuthMode(mode) {
+        authMode = mode;
+        document.getElementById('toggle-login').className = mode === 'login' ? 'active' : '';
+        document.getElementById('toggle-signup').className = mode === 'signup' ? 'active' : '';
+        document.getElementById('auth-title').innerText = mode === 'login' ? 'Owner Login' : 'Create Owner Account';
+        document.getElementById('auth-submit-btn').innerText = mode === 'login' ? 'Login' : 'Register Account';
+        document.getElementById('auth-form').reset();
+    }
+
+    function handleAuthSubmit(e) {
+        e.preventDefault();
+        const user = document.getElementById('auth-username').value.trim();
+        const pass = document.getElementById('auth-password').value;
+
+        if (authMode === 'signup') {
+            if (users[user]) { alert("Username unavailable!"); return; }
+            users[user] = pass;
+            localStorage.setItem('shop_users', JSON.stringify(users));
+            alert("Registered successfully!");
+            setAuthMode('login');
+        } else {
+            if (users[user] && users[user] === pass) {
+                currentUser = user;
+                localStorage.setItem('shop_current_session', currentUser);
+                checkSession();
+            } else if (Object.keys(users).length === 0 && user === "admin" && pass === "admin") {
+                currentUser = "admin";
+                localStorage.setItem('shop_current_session', currentUser);
+                checkSession();
+            } else {
+                alert("Invalid Credentials!");
+            }
+        }
+    }
+
+    function handleLogout() {
+        currentUser = null;
+        localStorage.removeItem('shop_current_session');
+        if (html5QrcodeScanner) { html5QrcodeScanner.clear(); html5QrcodeScanner = null; }
+        checkSession();
+    }
+
+    function autoCalculateSellingPrice() {
+        const purchase = parseFloat(document.getElementById('inv-purchase-price').value) || 0;
+        const transport = parseFloat(document.getElementById('inv-transport').value) || 0;
+        const handling = parseFloat(document.getElementById('inv-handling').value) || 0;
+        const totalPurchase = purchase + transport + handling;
+        const sellingPrice = totalPurchase * 1.15; 
+        document.getElementById('inv-total-purchase').value = totalPurchase.toFixed(2);
+        document.getElementById('inv-price').value = sellingPrice.toFixed(2);
+    }
+
+    function switchTab(tabId) {
+        document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+        document.getElementById(tabId).classList.add('active');
+        event.currentTarget.classList.add('active');
+        if (tabId !== 'billing' && html5QrcodeScanner) { html5QrcodeScanner.clear(); html5QrcodeScanner = null; }
+        if(tabId === 'billing') { populateBillingDropdown(); startQrScanner(); }
+        if(tabId === 'inventory') { renderInventoryTable(); resetInventoryForm(); }
+        if(tabId === 'sales') renderSalesTable();
+    }
+
+    function startQrScanner() {
+        if (!currentUser || html5QrcodeScanner) return;
+        html5QrcodeScanner = new Html5QrcodeScanner("qr-reader", { fps: 10, qrbox: { width: 250, height: 250 }, rememberLastUsedCamera: true });
+        html5QrcodeScanner.render(onQrScanSuccess, onQrScanFailure);
+    }
+
+    function onQrScanSuccess(decodedText) {
+        const foundItem = inventory.find(item => item.code && item.code.trim() === decodedText.trim());
+        const msgDiv = document.getElementById('qr-scanned-message');
+        if (foundItem) {
+            document.getElementById('bill-item').value = foundItem.name;
+            updatePriceHint();
+            msgDiv.style.color = "green";
+            msgDiv.innerText = `Matched: ${foundItem.name}`;
+            addItemToBill();
+        } else {
+            msgDiv.style.color = "red"; msgDiv.innerText = `Unknown QR Code`;
+        }
+        setTimeout(() => { msgDiv.innerText = ""; }, 3000);
+    }
+
+    function onQrScanFailure(error) {}
+
+    function toggleCashCalculator() {
+        const payMode = document.getElementById('payment-method').value;
+        document.getElementById('receipt-pay-mode').innerText = payMode;
+        const cashBox = document.getElementById('cash-calculator');
+        const previewCashBox = document.getElementById('preview-cash-details');
+        if (payMode === 'Cash') {
+            cashBox.style.display = 'block'; previewCashBox.style.display = 'block';
+        } else {
+            cashBox.style.display = 'none'; previewCashBox.style.display = 'none';
+            document.getElementById('cash-received').value = '';
+            document.getElementById('balance-payback').innerText = '₹0.00';
+        }
+    }
+
+    function calculateDiscountTotals() {
+        appliedDiscount = parseFloat(document.getElementById('bill-discount').value) || 0;
+        if (appliedDiscount < 0) appliedDiscount = 0;
+        if (appliedDiscount > runningCartSubtotal) {
+            alert("Discount can't exceed subtotal!"); appliedDiscount = 0; document.getElementById('bill-discount').value = 0;
+        }
+        runningFinalTotal = runningCartSubtotal - appliedDiscount;
+        document.getElementById('preview-discount-applied').innerText = `-₹${appliedDiscount.toFixed(2)}`;
+        document.getElementById('receipt-total-val').innerText = `₹${runningFinalTotal.toFixed(2)}`;
+        calculateBalancePayback();
+    }
+
+    function calculateBalancePayback() {
+        const cashReceived = parseFloat(document.getElementById('cash-received').value) || 0;
+        const paybackSpan = document.getElementById('balance-payback');
+        const previewCash = document.getElementById('preview-cash-received');
+        const previewBalance = document.getElementById('preview-balance-paid');
+        previewCash.innerText = `₹${cashReceived.toFixed(2)}`;
+        if (cashReceived >= runningFinalTotal) {
+            const change = cashReceived - runningFinalTotal;
+            paybackSpan.innerText = `₹${change.toFixed(2)}`; paybackSpan.style.color = "#2e7d32";
+            previewBalance.innerText = `₹${change.toFixed(2)}`;
+        } else {
+            const dynamicShortage = runningFinalTotal - cashReceived;
+            paybackSpan.innerText = `Short: ₹${dynamicShortage.toFixed(2)}`; paybackSpan.style.color = "#c62828";
+            previewBalance.innerText = `Short: ₹${dynamicShortage.toFixed(2)}`;
+        }
+    }
+
+    function saveItem(e) {
+        e.preventDefault();
+        const name = document.getElementById('inv-name').value.trim();
+        const code = document.getElementById('inv-code').value.trim();
+        const purchasePrice = parseFloat(document.getElementById('inv-purchase-price').value) || 0;
+        const transport = parseFloat(document.getElementById('inv-transport').value) || 0;
+        const handling = parseFloat(document.getElementById('inv-handling').value) || 0;
+        const totalPurchase = purchasePrice + transport + handling;
+        const price = parseFloat(document.getElementById('inv-price').value);
+        const stock = parseFloat(document.getElementById('inv-stock').value);
+        const editIndex = document.getElementById('edit-index').value;
+        const payload = { name, code, purchasePrice, transport, handling, totalPurchase, price, stock };
+
+        if (editIndex !== "") {
+            inventory[parseInt(editIndex)] = payload;
+        } else {
+            const idx = inventory.findIndex(i => i.name.toLowerCase() === name.toLowerCase());
+            if (idx > -1) inventory[idx] = payload; else inventory.push(payload);
+        }
+        localStorage.setItem('shop_inventory', JSON.stringify(inventory));
+        resetInventoryForm(); renderInventoryTable();
+    }
+
+    function editItem(index) {
+        const item = inventory[index];
+        document.getElementById('edit-index').value = index;
+        document.getElementById('inv-name').value = item.name;
+        document.getElementById('inv-code').value = item.code || '';
+        document.getElementById('inv-purchase-price').value = item.purchasePrice;
+        document.getElementById('inv-transport').value = item.transport;
+        document.getElementById('inv-handling').value = item.handling;
+        document.getElementById('inv-total-purchase').value = item.totalPurchase;
+        document.getElementById('inv-price').value = item.price;
+        document.getElementById('inv-stock').value = item.stock;
+        document.getElementById('form-action-title').innerText = "✏️ Edit Item Info";
+        document.getElementById('form-submit-btn').innerText = "Update Changes";
+        document.getElementById('form-submit-btn').className = "btn-warning";
+        document.getElementById('cancel-edit-btn').style.display = "block";
+    }
+
+    function resetInventoryForm() {
+        document.getElementById('inventory-form').reset();
+        document.getElementById('edit-index').value = "";
+        document.getElementById('form-action-title').innerText = "Add New Item";
+        document.getElementById('form-submit-btn').innerText = "Save Item";
+        document.getElementById('form-submit-btn').className = "";
+        document.getElementById('cancel-edit-btn').style.display = "none";
+    }
+
+    function renderInventoryTable() {
+        const tbody = document.getElementById('inventory-table').querySelector('tbody');
+        tbody.innerHTML = '';
+        inventory.forEach((item, index) => {
+            tbody.innerHTML += `
+                <tr>
+                    <td>**${item.name}**</td>
+                    <td>₹${item.totalPurchase.toFixed(2)}</td>
+                    <td style="font-weight:bold; color:#1b5e20;">₹${item.price.toFixed(2)}</td>
+                    <td>${item.stock}</td>
+                    <td>
+                        <div class="action-btns">
+                            <button class="btn-warning" style="padding:5px 10px; font-size:12px;" onclick="editItem(${index})">Edit</button>
+                        </div>
+                    </td>
+                </tr>`;
+        });
+    }
+
+    function populateBillingDropdown() {
+        const select = document.getElementById('bill-item'); select.innerHTML = '';
+        if(inventory.length === 0) return;
+        inventory.forEach(item => { select.innerHTML += `<option value="${item.name}">${item.name}</option>`; });
+        updatePriceHint();
+    }
+
+    function updatePriceHint() {
+        const itemName = document.getElementById('bill-item').value;
+        const item = inventory.find(i => i.name === itemName);
+        if(item) document.getElementById('price-hint').innerText = `Rate: ₹${item.price.toFixed(2)} | Available: ${item.stock}`;
+    }
+
+    function addItemToBill() {
+        const itemName = document.getElementById('bill-item').value;
+        const qty = parseFloat(document.getElementById('bill-qty').value);
+        if(!itemName || isNaN(qty) || qty <= 0) return;
+        const item = inventory.find(i => i.name === itemName);
+        if(qty > item.stock) { alert("Insufficient Stock!"); return; }
+        const cost = item.price * qty;
+        currentCart.push({ name: item.name, price: item.price, unitCost: item.totalPurchase, qty: qty, total: cost, totalCost: item.totalPurchase * qty });
+        item.stock -= qty; renderReceipt();
+    }
+
+    function checkoutBill() {
+        if(currentCart.length === 0) return;
+        const payMode = document.getElementById('payment-method').value;
+        if(payMode === 'Cash' && (parseFloat(document.getElementById('cash-received').value) || 0) < runningFinalTotal) {
+            alert("Insufficient Cash Input!"); return;
+        }
+        const now = new Date();
+        lastCheckedOutBill = { billNo: "BILL-" + nextBillNumber, time: now.toLocaleString(), items: [...currentCart], payment: payMode, cashReceived: parseFloat(document.getElementById('cash-received').value)||0, balancePaid: (parseFloat(document.getElementById('cash-received').value)||0)-runningFinalTotal, subtotal: runningCartSubtotal, discount: appliedDiscount, total: runningFinalTotal };
+        salesLog.unshift({ billNo: lastCheckedOutBill.billNo, time: lastCheckedOutBill.time, dateKey: now.toISOString().split('T')[0], monthKey: now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, '0'), yearKey: String(now.getFullYear()), items: currentCart.map(i => `${i.name}(${i.qty})`).join(', '), payment: payMode, subtotal: runningCartSubtotal, discount: appliedDiscount, total: runningFinalTotal, costBasis: currentCart.reduce((sum, i) => sum + i.totalCost, 0), profit: runningFinalTotal - currentCart.reduce((sum, i) => sum + i.totalCost, 0) });
+        nextBillNumber++;
+        localStorage.setItem('shop_sales', JSON.stringify(salesLog));
+        localStorage.setItem('shop_inventory', JSON.stringify(inventory));
+        localStorage.setItem('shop_next_bill_no', nextBillNumber.toString());
+        alert(`Success! Generated ${lastCheckedOutBill.billNo}`);
+        currentCart = []; runningCartSubtotal = 0; runningFinalTotal = 0; appliedDiscount = 0; renderReceipt();
+    }
+
+    function renderReceipt() {
+        const container = document.getElementById('receipt-items'); container.innerHTML = '';
+        runningCartSubtotal = currentCart.reduce((sum, i) => sum + i.total, 0);
+        currentCart.forEach(item => {
+            container.innerHTML += `<div class="cart-item-row"><span>${item.name} (x${item.qty})</span><span>₹${item.total.toFixed(2)}</span></div>`;
+        });
+        document.getElementById('preview-cart-subtotal').innerText = `₹${runningCartSubtotal.toFixed(2)}`;
+        calculateDiscountTotals();
+    }
+
+    function printThermalInvoiceNative() {
+        if(!lastCheckedOutBill) return;
+        let itemsHtml = lastCheckedOutBill.items.map(i => `
+            <div style="font-size:12px; margin-bottom:4px;">
+                <b>${i.name}</b><br>
+                <div style="display:flex; justify-content:space-between; font-size:11px;">
+                    <span>${i.qty} x ₹${i.price.toFixed(2)}</span><span>₹${i.total.toFixed(2)}</span>
+                </div>
+            </div>`).join('');
+        const pWin = window.open('', '_blank', 'width=400,height=600');
+        pWin.document.write(`<html><body onload="window.print();window.close();" style="font-family:monospace;width:58mm;padding:5px;"><h3>GROCERIES SHOP</h3><hr>${itemsHtml}<hr><b>TOTAL: ₹${lastCheckedOutBill.total.toFixed(2)}</b></body></html>`);
+        pWin.document.close();
+    }
+
+    function generateProfitStatementNative(rangeType) {
+        if(salesLog.length === 0) return;
+        const now = new Date(); let k = rangeType === 'daily' ? now.toISOString().split('T')[0] : rangeType === 'monthly' ? now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, '0') : String(now.getFullYear());
+        let records = salesLog.filter(s => rangeType === 'daily' ? s.dateKey === k : rangeType === 'monthly' ? s.monthKey === k : s.yearKey === k);
+        if(records.length === 0) return;
+        let html = records.map(r => `<tr><td>${r.billNo}</td><td>${r.items}</td><td>₹${r.total.toFixed(2)}</td><td>₹${r.profit.toFixed(2)}</td></tr>`).join('');
+        const rWin = window.open('', '_blank');
+        rWin.document.write(`<html><body><h2>PROFIT REPORT (${k})</h2><table border="1" style="width:100%;border-collapse:collapse;"><tr><th>Bill No</th><th>Items</th><th>Collected</th><th>Net Profit</th></tr>${html}</table></body></html>`);
+        rWin.document.close();
+    }
+
+    checkSession();
+</script>
+</body>
+</html>
